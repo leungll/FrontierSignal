@@ -1,4 +1,11 @@
-# RSS/Atom sources. Add sources here, not in code.
+# Content sources. Add sources here, not in code.
+#
+# kind: how `url` is read (default rss). Sites without a feed have a reader:
+#   anthropic_news   anthropic.com/news page data (news + research posts)
+#   claude_articles  claude.com/resources/articles page data
+#   github_org       new public repos of a GitHub org (labs that post on WeChat)
+# Every kind shares the failure tracking: 3 failed runs in a row → listed under
+# dead sources in the report. A page whose layout changed counts as a failure.
 #
 # authority: 0.0-1.0, hand-tuned. Two effects:
 #   - amplifies keyword score (a trusted source's relevant item ranks higher)
@@ -12,9 +19,31 @@ sources:
   # ---------- Frontier labs (authority 0.9-1.0: fast-lane, landmark-aware) ----------
   - id: anthropic
     name: Anthropic
-    # No official RSS; community RSSHub mirror of anthropic.com/news.
-    url: https://rsshub.bestblogs.dev/anthropic/news
+    # No official RSS. The RSSHub mirror went stale in 2026-10 (and never saw
+    # launches in the featured grid), so the page data is read directly.
+    url: https://www.anthropic.com/news
+    kind: anthropic_news
     authority: 1.0
+
+  - id: claude
+    name: Claude Blog
+    # claude.com product posts and engineering best practices; none of these
+    # appear on anthropic.com/news. No RSS (its /rss.xml is a 404).
+    url: https://claude.com/resources/articles
+    kind: claude_articles
+    authority: 0.95
+
+  - id: claudedev
+    name: Claude Developers Blog
+    url: https://claude.dev/rss.xml
+    authority: 0.95
+
+  - id: deepseek
+    name: DeepSeek
+    # DeepSeek announces on WeChat (no feed); its releases ship as new repos.
+    url: https://github.com/deepseek-ai
+    kind: github_org
+    authority: 0.9
 
   - id: openai
     name: OpenAI

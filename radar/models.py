@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -14,6 +15,9 @@ class Source(BaseModel):
     name: str
     url: HttpUrl
     authority: float = Field(ge=0.0, le=1.0, default=0.5)
+    # How `url` is read: an RSS/Atom feed, or one of the sites without a feed
+    # (see radar/sources/anthropic.py and github.py).
+    kind: Literal["rss", "anthropic_news", "claude_articles", "github_org"] = "rss"
 
 
 class ScoreWeights(BaseModel):

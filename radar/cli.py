@@ -20,7 +20,7 @@ from radar.models import Item, RunStats
 from radar.notify.factory import get_notifier
 from radar.pipeline import cluster, embed, llm_filter, score
 from radar.report import Report, WeeklyReport
-from radar.sources import anthropic, arxiv, fulltext, hackernews, rss
+from radar.sources import arxiv, fulltext, hackernews, rss
 from radar.summarize import digest
 from radar.summarize import item as summarize_item
 from radar.summarize import weekly as weekly_summary
@@ -492,9 +492,9 @@ def preview() -> None:
 
 
 async def _fetch_everything(conn, sources, since):
-    """Run RSS + arXiv + HN + Anthropic featured concurrently. The API/page
-    fetchers' failures are isolated (they return [] on error and log a warning)
-    and don't count toward dead_sources."""
+    """Run the configured sources (feeds and feedless pages) + arXiv + HN
+    concurrently. Configured sources count toward dead_sources; the arXiv/HN API
+    fetchers' failures are isolated (they return [] on error and log a warning)."""
     import httpx
 
     raws, dead = await rss.fetch_all(
@@ -514,7 +514,6 @@ async def _fetch_everything(conn, sources, since):
         api_results = await asyncio.gather(
             arxiv.fetch(client, since=since),
             hackernews.fetch(client, since=since, cap=settings.per_source_cap),
-            anthropic.fetch(client, since=since),
         )
     for result in api_results:
         raws.extend(result)

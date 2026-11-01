@@ -19,14 +19,18 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 from radar import db
 from radar.models import RawItem, Source
+from radar.sources import FetchError, anthropic, github
 
 log = structlog.get_logger()
 
 USER_AGENT = "Frontier-Signal/0.1 (+https://github.com/leungll/FrontierSignal)"
 
-
-class FetchError(Exception):
-    pass
+# Sources without a feed, by `kind`. They share the RSS failure accounting below.
+PAGE_FETCHERS = {
+    "anthropic_news": anthropic.fetch_news,
+    "claude_articles": anthropic.fetch_articles,
+    "github_org": github.fetch,
+}
 
 
 def _to_datetime(parsed: struct_time | None) -> datetime | None:
@@ -139,7 +143,9 @@ async def fetch_all(
         async def one(src: Source) -> list[RawItem]:
             async with sem:
                 try:
-                    return await fetch_source(client, conn, src, since=since, cap=cap)
+                    if src.kind == "rss":
+                        return await fetch_source(client, conn, src, since=since, cap=cap)
+                    return await _fetch_page(client, conn, src, since=since, cap=cap)
                 except Exception as exc:  # isolation: never let one feed kill the run
                     error = str(exc)[:300]
                     fails = db.save_source_failure(conn, src.id, error)
@@ -152,3 +158,21 @@ async def fetch_all(
             all_items.extend(result)
 
     return all_items, dead
+
+async def _fetch_page(
+    client: httpx.AsyncClient,
+    conn: sqlite3.Connection,
+    source: Source,
+    *,
+    since: datetime,
+    cap: int,
+) -> list[RawItem]:
+    """Fetch one feedless source. Raises FetchError; the caller isolates the failure."""
+    fetcher = PAGE_FETCHERS[source.kind]
+    try:
+        items = await fetcher(client, source, since=since, user_agent=USER_AGENT)
+    except (httpx.HTTPError, ValueError, KeyError) as exc:  # malformed page data
+        raise FetchError(f"{type(exc).__name__}: {exc}") from exc
+    db.save_source_success(conn, source.id, None, None)
+    log.info("source.ok", source=source.id, count=len(items))
+    return items[:cap]
