@@ -8,9 +8,9 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from radar.models import Item
+from radar.models import Item, RawItem
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS items (
@@ -24,7 +24,8 @@ CREATE TABLE IF NOT EXISTS items (
     first_seen_at TEXT NOT NULL,
     score         REAL NOT NULL DEFAULT 0,
     killed_by     TEXT,
-    reported_at   TEXT
+    reported_at   TEXT,
+    featured      INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_items_first_seen ON items(first_seen_at);
 CREATE INDEX IF NOT EXISTS idx_items_reported   ON items(reported_at);
@@ -78,6 +79,9 @@ def migrate(conn: sqlite3.Connection) -> None:
     if current >= SCHEMA_VERSION:
         return
     conn.executescript(SCHEMA)
+    columns = {r["name"] for r in conn.execute("PRAGMA table_info(items)")}
+    if "featured" not in columns:  # v2 -> v3
+        conn.execute("ALTER TABLE items ADD COLUMN featured INTEGER NOT NULL DEFAULT 0")
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
@@ -137,8 +141,8 @@ def insert_items(conn: sqlite3.Connection, items: list[Item]) -> None:
     conn.executemany(
         """INSERT OR IGNORE INTO items
            (canonical_url, source_id, source_name, title, url, summary,
-            published_at, first_seen_at, score, killed_by)
-           VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            published_at, first_seen_at, score, killed_by, featured)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
         [
             (
                 i.canonical_url,
@@ -151,10 +155,37 @@ def insert_items(conn: sqlite3.Connection, items: list[Item]) -> None:
                 now,
                 i.score,
                 i.killed_by,
+                int(i.featured),
             )
             for i in items
         ],
     )
+
+
+def unreported_featured(conn: sqlite3.Connection, days: int) -> list[RawItem]:
+    """Featured items first seen in the last `days` days that never made it into
+    a sent report (the push failed, the run died after storing them, or a dry
+    run). They are judged again so a priority post isn't lost to one bad run."""
+    cutoff = (datetime.now(UTC) - timedelta(days=days)).isoformat()
+    rows = conn.execute(
+        """SELECT canonical_url, source_id, source_name, title, url, summary, published_at
+           FROM items
+           WHERE featured = 1 AND reported_at IS NULL AND killed_by IS NULL
+             AND first_seen_at >= ?""",
+        (cutoff,),
+    ).fetchall()
+    return [
+        RawItem(
+            source_id=r["source_id"],
+            source_name=r["source_name"],
+            title=r["title"],
+            url=r["url"],
+            summary=r["summary"],
+            published_at=datetime.fromisoformat(r["published_at"]) if r["published_at"] else None,
+            featured=True,
+        )
+        for r in rows
+    ]
 
 
 def reported_since(conn: sqlite3.Connection, days: int) -> list[sqlite3.Row]:

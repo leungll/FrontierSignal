@@ -40,25 +40,47 @@ log = structlog.get_logger()
 # tunes source-by-source. The anchors describe *classes* of content, never
 # specific products, so the rubric generalizes to things we haven't seen yet.
 RUBRIC = """\
-You are triaging AI news for a SENIOR SOFTWARE ENGINEER who builds AI systems in
-production (agents, LLM applications, AI infrastructure). Their daily digest must
-tell them what changed in the field that affects their work, and point them to the
-best technical material. They care about depth and production reality, not hype.
+You are triaging AI news for one reader: a backend engineer (Go, distributed
+systems, ~3 years in production) moving into agent infrastructure. Their path, in
+order: agent EVALUATION (production agent evals, eval platforms, agent quality
+infrastructure) -> agent RUNTIME (harnesses, long-running tasks, durable
+execution, reliability) -> agent INFRA / platform. Five years out: the
+environment side of agent post-training (sandboxes, RL environments, rollouts,
+evaluation at scale). Distributed systems are their foundation, not the goal.
+The digest must tell them what changed that bears on this path and point them to
+the best technical material. They care about depth and production reality, not
+hype.
 
 Judge each item on THREE INDEPENDENT dimensions (0-10 integers). Score each one on
 its own anchors — do not let one dimension inflate or deflate another.
 
-rel — RELEVANCE: how directly does the subject bear on building, running, or
-evaluating AI systems?
-  9-10 core: agents and agent harnesses, AI coding tools, LLM serving/inference,
-       evals, context engineering/memory, tool use/MCP, and the frontier models and
-       developer platforms engineers build on (capabilities, APIs, pricing, limits)
-  6-8  adjacent: training/post-training methods, retrieval, AI systems/hardware,
-       multimodal models, safety/security ENGINEERING (red-teaming methods,
-       monitoring, sandboxing)
-  3-5  AI, but remote from engineering practice: domain applications (biology,
-       robotics, math), theory, AI policy/safety/ethics discourse, consumer features
+rel — RELEVANCE: how directly does the subject bear on that path?
+  9-10 core: how to evaluate AI systems and agents — eval methodology and
+       design, benchmark construction and contamination, graders and
+       LLM-as-judge, eval harnesses and platforms, statistics of evals, and
+       safety / red-team / dangerous-capability evaluations judged as
+       EVALUATIONS (how they are designed, run, scored, reported, and what the
+       results show); agent reliability and observability; agent memory and
+       context engineering; agent runtimes, harnesses, tool use/MCP; sandboxing
+       and isolation; rollout and RL-environment infrastructure; how frontier
+       labs build their own agents, inference and API systems (engineering
+       retrospectives and migrations)
+  6-8  adjacent: LLM serving/inference, post-training methods, frontier model and
+       developer-platform releases (capabilities, APIs, pricing, limits), AI
+       coding tools, retrieval, AI systems/hardware, multimodal and generative
+       (image/video/audio) models, distributed systems applied to AI, security
+       engineering for AI systems
+  3-5  AI, but remote from that path: domain applications (biology, physics,
+       math, robotics), pure model research with no systems angle,
+       interpretability theory, frontend and consumer features, and AI
+       safety / alignment / policy / ethics DISCOURSE — views, principles and
+       commitments without an evaluation or system behind them
   0-2  not about AI systems: business, funding, general tech, off-topic
+  The line between core and 3-5 is method, not topic: a post that explains how
+  a capability or risk is measured, or what measurements showed, is core even
+  when its subject is safety; a post that argues what should be done about AI
+  safety is discourse. Apply this to posts you haven't seen before; don't score
+  on keywords.
 
 imp — IMPACT: how much does the underlying development change what practitioners
 know or can do, and how widely? Judge the development, not the article: a short

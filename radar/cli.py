@@ -15,7 +15,8 @@ import typer
 
 from radar import db
 from radar.config import REPO_ROOT, load_interests, load_sources, settings
-from radar.llm import get_client
+from radar.i18n import labels
+from radar.llm import get_client, probe
 from radar.models import Item, RunStats
 from radar.notify.factory import get_notifier
 from radar.pipeline import cluster, embed, llm_filter, score
@@ -26,6 +27,9 @@ from radar.summarize import item as summarize_item
 from radar.summarize import weekly as weekly_summary
 
 app = typer.Typer(add_completion=False, help="Frontier Signal")
+
+# How long a priority post that never reached a sent report keeps being retried.
+FEATURED_RETRY_DAYS = 3
 
 
 def _step(number: int, title: str) -> None:
@@ -322,6 +326,35 @@ def init() -> None:
         )
 
 
+def _stop_llm_down(error: object, *, dry_run: bool) -> None:
+    """Abort the run instead of sending a report the LLM never touched.
+
+    Exits non-zero, so the `with db.connect` block rolls back (fetched items stay
+    unseen for the next run) and GitHub Actions marks the run failed and skips
+    saving the state cache. The channel gets a short alert, not a raw digest.
+    """
+    detail = " ".join(str(error).split())[:300]
+    structlog.get_logger().error("run.llm_down", error=detail)
+    message = labels(settings.language)["llm_down"].format(error=detail)
+    if dry_run:
+        typer.secho(f"\n{message}", fg=typer.colors.RED)
+    else:
+        get_notifier(settings).send_alert(message, language=settings.language)
+    raise typer.Exit(1)
+
+
+def _check_llm(llm_client, *, dry_run: bool) -> None:
+    """Probe the configured provider once; a dead key stops the run up front."""
+    if not llm_client.available:
+        return  # no provider configured: keyword-only mode is a deliberate choice
+    try:
+        probe(llm_client, settings.filter_model)
+        if settings.summary_model != settings.filter_model:
+            probe(llm_client, settings.summary_model)
+    except Exception as exc:
+        _stop_llm_down(exc, dry_run=dry_run)
+
+
 @app.command()
 def run(
     dry_run: bool = typer.Option(False, "--dry-run", help="Print instead of pushing to Lark"),
@@ -333,6 +366,8 @@ def run(
 
     sources = load_sources()
     interests = load_interests()
+    llm_client = get_client(settings)
+    _check_llm(llm_client, dry_run=dry_run)
 
     with db.connect(settings.db_path) as conn:
         db.migrate(conn)
@@ -349,12 +384,17 @@ def run(
         # Cross-run dedupe: only items we've never stored are eligible.
         seen = db.known_urls(conn, [i.canonical_url for i in scored])
         fresh = [i for i in scored if i.canonical_url not in seen]
+        # Priority posts stored by an earlier run that never reached a sent
+        # report (push failed, dry run) get another chance; read before today's
+        # items are stored so none is counted twice.
+        carried = score.score_all(
+            db.unreported_featured(conn, FEATURED_RETRY_DAYS), interests, sources
+        )
         db.insert_items(conn, fresh)
 
         # LLM filter: the cheap model judges every curated post plus the best
         # keyword-scored firehose items (arXiv, HN) on relevance/impact/depth.
-        llm_client = get_client(settings)
-        alive = [i for i in fresh if not i.is_killed]
+        alive = [i for i in fresh + carried if not i.is_killed]
         llm_filter.apply(
             alive,
             client=llm_client,
@@ -368,14 +408,22 @@ def run(
         # feed P0/P1 and the trend section. Only items that could make the report
         # (eligible and above the floor bar) are embedded.
         judged = [i for i in alive if i.llm_score is not None]
+        if llm_client.available and alive and not judged:
+            _stop_llm_down("every relevance-filter batch failed", dry_run=dry_run)
         if judged:  # LLM ran — keep items that could make the report
+            # Featured items ride their lane even if their batch went unjudged.
             relevant = [
                 i
-                for i in judged
-                if score.is_eligible(i, interests) and i.llm_score >= interests.floor_min_score
+                for i in alive
+                if (score.is_eligible(i, interests) and i.llm_score >= interests.floor_min_score)
+                or score.in_featured_lane(i, interests)
             ]
         else:  # LLM skipped/failed — fall back to keyword threshold
-            relevant = [i for i in alive if i.score >= interests.min_score]
+            relevant = [
+                i
+                for i in alive
+                if i.score >= interests.min_score or score.in_featured_lane(i, interests)
+            ]
         cache = db.load_embeddings(conn, [embed.content_hash(i) for i in relevant])
         vectors = embed.embed_items(relevant, cache)
         db.save_embeddings(conn, {h: v.tolist() for h, v in vectors.items()})
@@ -411,12 +459,14 @@ def run(
         )
 
         # The strong model summarizes only the handful that made the cut.
-        summarize_item.apply(
+        summarized = summarize_item.apply(
             selected,
             client=llm_client,
             model=settings.summary_model,
             language=settings.language,
         )
+        if llm_client.available and not summarized:
+            _stop_llm_down("item summarization failed", dry_run=dry_run)
 
         # Today's trend + 30-minute reading recommendation (one call).
         trend, reading = digest.build(
@@ -824,6 +874,9 @@ def weekly(
     _setup_logging(verbose)
     log = structlog.get_logger()
 
+    llm_client = get_client(settings)
+    _check_llm(llm_client, dry_run=dry_run)
+
     with db.connect(settings.db_path) as conn:
         db.migrate(conn)
         rows = db.reported_since(conn, days)
@@ -831,7 +884,7 @@ def weekly(
 
         sections = weekly_summary.build(
             rows,
-            client=get_client(settings),
+            client=llm_client,
             model=settings.summary_model,
             language=settings.language,
         )

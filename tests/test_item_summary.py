@@ -107,7 +107,7 @@ def test_real_summary_is_kept_over_fallback():
     # fallback must not clobber a genuine rewrite.
     it = make_item("Some HN Story", source_id="hackernews",
                    summary="53 points · 4 comments on Hacker News.")
-    item_summary.apply([it], client=_Client(), model="model", language="en")
+    assert item_summary.apply([it], client=_Client(), model="model", language="en") is True
     assert "Detailed technical summary" in it.summary
 
 
@@ -121,7 +121,7 @@ def test_placeholder_replaced_when_summarizer_fails():
     hn = make_item("Some HN Story", source_id="hackernews",
                    summary="53 points · 4 comments on Hacker News.")
 
-    item_summary.apply([hn], client=_Boom(), model="model", language="en")
+    assert item_summary.apply([hn], client=_Boom(), model="model", language="en") is False
 
     assert "points" not in hn.summary
     assert "could not be retrieved" in hn.summary

@@ -35,3 +35,16 @@ class NullClient:
 
     def complete(self, *, system: str, user: str, model: str, max_tokens: int) -> str:
         raise RuntimeError("no LLM provider configured")
+
+
+def probe(client: LLMClient, model: str) -> None:
+    """One tiny real call to prove the provider works before a run spends anything.
+
+    Every stage fails open per call, so a revoked key, exhausted credit or a bad
+    model name doesn't crash the run — it silently degrades it to keyword ranking
+    and raw feed excerpts. Probing up front turns that into one clear error.
+    Billing is per token produced, so the generous max_tokens only leaves room
+    for default thinking; the reply itself is a word. Raises whatever the provider
+    raises.
+    """
+    client.complete(system="Reply with: ok", user="ping", model=model, max_tokens=1024)

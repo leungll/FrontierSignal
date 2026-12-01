@@ -21,3 +21,6 @@ class ConsoleNotifier:
 
     def send_weekly(self, report: WeeklyReport, *, language: str = "zh") -> None:
         print("\n" + render_weekly_markdown(report, language) + "\n")
+
+    def send_alert(self, message: str, *, language: str = "zh") -> None:
+        print("\n" + message + "\n")

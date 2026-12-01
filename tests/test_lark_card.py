@@ -158,3 +158,24 @@ def test_weekly_card_uses_section_headers_and_separate_panels():
         "🧭 行业方向",
         "📚 下周阅读计划",
     ]
+
+
+def test_alert_card_is_red_and_carries_message():
+    card = lark.build_alert_card("**LLM down**", "zh")
+    assert card["card"]["header"]["template"] == "red"
+    assert card["card"]["body"]["elements"][0]["content"] == "**LLM down**"
+
+
+def test_busy_day_keeps_every_p1_link():
+    # Far over the 30KB card limit: P1 items lose their summaries before any
+    # item is dropped, so every priority post still reaches the reader.
+    long = "很长的摘要 " * 400
+    items = [
+        make_item(f"P1 item {n}", llm_score=7, summary=long, url=f"https://x/{n}")
+        for n in range(14)
+    ]
+    card = lark.build_card(items, RunStats(found=14, new=14, reported=14), "d")
+    payload = lark.fit_to_limit(card)
+    assert len(payload.encode()) < lark.MAX_BYTES
+    for n in range(14):
+        assert f"https://x/{n}" in payload

@@ -20,6 +20,7 @@ def make_item(
     priority: str = "P1",
     summary: str = "",
     url: str | None = None,
+    featured: bool = False,
 ) -> Item:
     return Item(
         source_id=source_id,
@@ -38,4 +39,5 @@ def make_item(
         cluster_id=cluster_id,
         priority=priority,
         summary=summary,
+        featured=featured,
     )

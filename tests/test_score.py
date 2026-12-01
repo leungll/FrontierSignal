@@ -152,3 +152,56 @@ def test_dedupe_prefers_publisher_over_aggregator_on_tie():
     pub = make_item("Introducing Claude Sonnet 5.5", source_id="anthropic", score=0.0,
                     authority=1.0, url="https://anthropic.com/claude-sonnet-5-5")
     assert [i.source_id for i in dedupe_in_batch([hn, pub])] == ["anthropic"]
+
+
+# --- featured lane (priority sources' research and engineering posts) ---------
+
+def test_featured_items_are_reported_outside_the_limit_and_caps():
+    regular = [make_item(f"r{n}", llm_score=8.0, llm_type="research") for n in range(5)]
+    featured = [
+        # Below the score bar and over the research cap: reported anyway.
+        make_item("safety-evals", llm_score=5.5, llm_type="research", featured=True),
+        make_item("rust", llm_score=7.0, llm_type="engineering", featured=True),
+    ]
+    sel = select_for_report(
+        regular + featured, _interests(max_report_items=3, type_caps={"research": 3})
+    )
+    titles = [i.title for i in sel]
+    assert len(titles) == 5  # 3 regular slots + every featured item
+    assert {"safety-evals", "rust"} <= set(titles)
+
+
+def test_featured_lane_screens_promo_and_off_topic_news():
+    promo = make_item("customer-story", llm_score=6.5, llm_type="promo", featured=True)
+    policy = make_item("policy", llm_score=4.0, llm_relevance=3, llm_type="news", featured=True)
+    billing = make_item(
+        "billing", llm_score=2.5, llm_relevance=3, llm_type="release", featured=True
+    )
+    on_topic_news = make_item("api-news", llm_score=5.0, llm_relevance=7, llm_type="news",
+                              featured=True)
+    sel = select_for_report(
+        [promo, policy, billing, on_topic_news],
+        _interests(floor_report_items=0, type_caps={"promo": 0}),
+    )
+    assert [i.title for i in sel] == ["api-news"]
+
+
+def test_featured_lane_holds_when_the_llm_is_down():
+    unjudged = make_item("unjudged", score=0.0, featured=True)
+    assert select_for_report([unjudged], _interests())[0].title == "unjudged"
+
+
+def test_featured_items_count_toward_the_floor():
+    # Two featured items already make a report; the regular floor shouldn't pad
+    # it with a below-bar item.
+    filler = make_item("filler", llm_score=5.2)
+    featured = [make_item(f"f{n}", llm_score=7.0, featured=True) for n in range(3)]
+    sel = select_for_report([filler, *featured], _interests(floor_report_items=3))
+    assert "filler" not in [i.title for i in sel]
+
+
+def test_batch_dedupe_keeps_the_featured_copy():
+    hn = make_item("x", source_id="hackernews", score=3.0, url="https://anthropic.com/research/x")
+    own = make_item("x", source_id="anthropic", score=0.0, featured=True,
+                    url="https://anthropic.com/research/x")
+    assert dedupe_in_batch([hn, own])[0].source_id == "anthropic"

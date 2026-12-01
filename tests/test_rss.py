@@ -62,3 +62,38 @@ def test_broken_page_source_becomes_dead_like_a_feed(monkeypatch, tmp_path):
             )
 
     assert dead == ["anthropic: no article records on the page (layout changed?)"]
+
+
+def test_plain_text_strips_feed_html():
+    html = (
+        "<p>Opus 4.5 crossed a <strong>tipping point</strong> &amp; more.</p>"
+        "<ul><li>Tree Appreciator</li><li>Emberwick</li></ul>"
+        '<p><img alt="Photo of a keynote stage"><script>x()</script>End.</p>'
+    )
+    assert rss.plain_text(html) == (
+        "Opus 4.5 crossed a tipping point & more.\nTree Appreciator\nEmberwick\nEnd."
+    )
+
+
+def test_plain_text_leaves_plain_summaries_alone():
+    assert rss.plain_text("  76 points · 86 comments on Hacker News. ") == (
+        "76 points · 86 comments on Hacker News."
+    )
+
+
+def test_featured_tags_mark_only_matching_categories():
+    from radar.models import Source
+    from radar.sources.rss import _featured
+
+    src = Source(
+        id="openai",
+        name="OpenAI",
+        url="https://openai.com/news/rss.xml",
+        featured_tags=["Research", "Safety & Alignment"],
+    )
+    assert _featured(src, {"tags": [{"term": "Research"}]})
+    assert _featured(src, {"tags": [{"term": "safety & alignment"}]})
+    assert not _featured(src, {"tags": [{"term": "Startup"}]})
+    assert not _featured(src, {})  # untagged customer stories
+    everything = Source(id="x", name="X", url="https://x.example/rss", featured=True)
+    assert _featured(everything, {})
