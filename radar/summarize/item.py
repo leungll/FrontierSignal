@@ -140,10 +140,14 @@ def _honest_fallback(items: list[Item], no_body: set[int], language: str) -> Non
             it.summary = note
 
 
-def apply(items: list[Item], *, client: LLMClient, model: str, language: str = "zh") -> list[Item]:
-    """Rewrite summaries + add 'why it matters'. Mutates and returns `items`."""
+def apply(items: list[Item], *, client: LLMClient, model: str, language: str = "zh") -> bool:
+    """Rewrite summaries + add 'why it matters'. Mutates `items`.
+
+    Returns False when the model call failed and only fallback text is left, so
+    the caller can refuse to send a report made of raw feed excerpts.
+    """
     if not items:
-        return items
+        return True
 
     # Snapshot which items lack a real body BEFORE the model rewrites summaries, so
     # the fallback can tell "model wrote a real summary" from "stub still there".
@@ -151,7 +155,7 @@ def apply(items: list[Item], *, client: LLMClient, model: str, language: str = "
 
     if not client.available:
         _honest_fallback(items, no_body, language)
-        return items
+        return False
 
     try:
         text = client.complete(
@@ -161,7 +165,7 @@ def apply(items: list[Item], *, client: LLMClient, model: str, language: str = "
     except Exception as exc:  # fail open — keep feed summaries
         log.warning("summarize.failed", error=str(exc))
         _honest_fallback(items, no_body, language)
-        return items
+        return False
 
     for idx, it in enumerate(items):
         if idx in parsed:
@@ -173,4 +177,4 @@ def apply(items: list[Item], *, client: LLMClient, model: str, language: str = "
 
     _honest_fallback(items, no_body, language)
     log.info("summarize.done", count=len(parsed), model=model)
-    return items
+    return True

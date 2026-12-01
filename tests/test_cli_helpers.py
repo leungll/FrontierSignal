@@ -113,3 +113,41 @@ def test_weekly_layout_command_renders_console_sample_with_links():
     assert "Top 5 技术趋势" in result.output
     assert "https://example.com/frontier-signal/fragility" in result.output
     assert "Weekly layout sample sent to console" in result.output
+
+
+class _DeadLLM:
+    available = True
+
+    def complete(self, *, system, user, model, max_tokens):
+        raise RuntimeError("Error code: 401 - invalid x-api-key")
+
+
+class _Recorder:
+    def __init__(self):
+        self.alerts = []
+
+    def send_alert(self, message, *, language="zh"):
+        self.alerts.append(message)
+
+
+def test_dead_llm_sends_alert_and_exits_nonzero(monkeypatch):
+    import pytest
+    import typer
+
+    notifier = _Recorder()
+    monkeypatch.setattr(radar.cli, "get_notifier", lambda _settings: notifier)
+    with pytest.raises(typer.Exit) as exc:
+        radar.cli._check_llm(_DeadLLM(), dry_run=False)
+    assert exc.value.exit_code == 1
+    assert len(notifier.alerts) == 1
+    assert "invalid x-api-key" in notifier.alerts[0]
+
+
+def test_unconfigured_llm_is_not_probed(monkeypatch):
+    class _Null:
+        available = False
+
+        def complete(self, **kwargs):
+            raise AssertionError("must not be called")
+
+    radar.cli._check_llm(_Null(), dry_run=False)

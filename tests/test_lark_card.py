@@ -158,3 +158,9 @@ def test_weekly_card_uses_section_headers_and_separate_panels():
         "🧭 行业方向",
         "📚 下周阅读计划",
     ]
+
+
+def test_alert_card_is_red_and_carries_message():
+    card = lark.build_alert_card("**LLM down**", "zh")
+    assert card["card"]["header"]["template"] == "red"
+    assert card["card"]["body"]["elements"][0]["content"] == "**LLM down**"

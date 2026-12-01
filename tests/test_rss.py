@@ -62,3 +62,20 @@ def test_broken_page_source_becomes_dead_like_a_feed(monkeypatch, tmp_path):
             )
 
     assert dead == ["anthropic: no article records on the page (layout changed?)"]
+
+
+def test_plain_text_strips_feed_html():
+    html = (
+        "<p>Opus 4.5 crossed a <strong>tipping point</strong> &amp; more.</p>"
+        "<ul><li>Tree Appreciator</li><li>Emberwick</li></ul>"
+        '<p><img alt="Photo of a keynote stage"><script>x()</script>End.</p>'
+    )
+    assert rss.plain_text(html) == (
+        "Opus 4.5 crossed a tipping point & more.\nTree Appreciator\nEmberwick\nEnd."
+    )
+
+
+def test_plain_text_leaves_plain_summaries_alone():
+    assert rss.plain_text("  76 points · 86 comments on Hacker News. ") == (
+        "76 points · 86 comments on Hacker News."
+    )

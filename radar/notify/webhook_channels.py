@@ -67,6 +67,9 @@ class SlackNotifier:
     def send_weekly(self, report: WeeklyReport, *, language: str = "zh") -> None:
         self._send_text(render_weekly_markdown(report, language))
 
+    def send_alert(self, message: str, *, language: str = "zh") -> None:
+        self._send_text(message)
+
 
 class DiscordNotifier:
     name = "discord"
@@ -87,6 +90,9 @@ class DiscordNotifier:
 
     def send_weekly(self, report: WeeklyReport, *, language: str = "zh") -> None:
         self._send_text(render_weekly_markdown(report, language))
+
+    def send_alert(self, message: str, *, language: str = "zh") -> None:
+        self._send_text(message)
 
 
 class TelegramNotifier:
@@ -115,3 +121,6 @@ class TelegramNotifier:
 
     def send_weekly(self, report: WeeklyReport, *, language: str = "zh") -> None:
         self._send_text(render_weekly_markdown(report, language))
+
+    def send_alert(self, message: str, *, language: str = "zh") -> None:
+        self._send_text(message)

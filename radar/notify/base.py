@@ -1,7 +1,8 @@
 """The Notifier interface + a shared plain-markdown renderer.
 
 A Notifier turns a `Report` into a message on some channel. The protocol is tiny:
-`send(report)` and `send_weekly(report)`. Channels that support rich layout (Lark)
+`send(report)`, `send_weekly(report)`, and `send_alert(message)` for runs that
+stopped instead of sending a degraded report. Channels that support rich layout (Lark)
 override rendering; channels that don't (Telegram, Discord, Console) reuse
 `render_markdown` / `render_weekly_markdown` here, which produce clean, scannable
 plain markdown — no collapsing, no fancy layout, just the content.
@@ -24,6 +25,7 @@ class Notifier(Protocol):
     def send_test(self, *, language: str = "zh") -> None: ...
     def send(self, report: Report, *, language: str = "zh") -> None: ...
     def send_weekly(self, report: WeeklyReport, *, language: str = "zh") -> None: ...
+    def send_alert(self, message: str, *, language: str = "zh") -> None: ...
 
 
 def _typo(text: str, language: str) -> str:

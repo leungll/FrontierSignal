@@ -231,6 +231,20 @@ def build_test_card(language: str = "zh") -> dict:
     }
 
 
+def build_alert_card(message: str, language: str = "zh") -> dict:
+    return {
+        "msg_type": "interactive",
+        "card": {
+            "schema": "2.0",
+            "header": {
+                "title": {"tag": "plain_text", "content": labels(language)["alert_title"]},
+                "template": "red",
+            },
+            "body": {"elements": [{"tag": "markdown", "content": message}]},
+        },
+    }
+
+
 def _shrink(card: dict) -> bool:
     """Drop the lowest-priority content. Returns False when nothing is left to cut.
 
@@ -345,3 +359,6 @@ class LarkNotifier:
     def send_weekly(self, report, *, language: str = "zh") -> None:
         card = build_weekly_card(report.sections, report.order, report.date, language=language)
         send(card, self.webhook_url, self.secret)
+
+    def send_alert(self, message: str, *, language: str = "zh") -> None:
+        send(build_alert_card(message, language), self.webhook_url, self.secret)

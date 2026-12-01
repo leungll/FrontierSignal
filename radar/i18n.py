@@ -31,6 +31,13 @@ LABELS: dict[str, dict[str, str]] = {
         "dead_head": "**失效源**",
         "dead_note": "_连续 3 次运行失败；每次运行均已自动重试。_",
         "weekly_more": "**更多：方向 · 高估 · 深入学习 · 阅读计划**",
+        "alert_title": "Frontier Signal · 本次未推送",
+        "llm_down": (
+            "**LLM 调用失败，已停止本次推送。**\n\n"
+            "没有模型筛选和摘要，只能发出未经处理的原始内容，所以这次不发。"
+            "请检查 API key、账户额度和模型名，修好后重新运行 workflow。\n\n"
+            "错误：`{error}`"
+        ),
     },
     "en": {
         "daily_title": "AI Engineering Daily",
@@ -50,6 +57,14 @@ LABELS: dict[str, dict[str, str]] = {
         "dead_head": "**Dead sources**",
         "dead_note": "_Failed in 3+ consecutive runs; each run was automatically retried._",
         "weekly_more": "**More: direction · overhyped · study · reading plan**",
+        "alert_title": "Frontier Signal · Nothing sent",
+        "llm_down": (
+            "**LLM calls failed, so this run was stopped before sending.**\n\n"
+            "Without the model's filtering and summaries the report would be raw "
+            "feed content. Check the API key, account credit and model names, then "
+            "re-run the workflow.\n\n"
+            "Error: `{error}`"
+        ),
     },
 }
 

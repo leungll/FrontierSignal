@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from time import struct_time
 
 import feedparser
@@ -31,6 +32,46 @@ PAGE_FETCHERS = {
     "claude_articles": anthropic.fetch_articles,
     "github_org": github.fetch,
 }
+
+
+class _TextParser(HTMLParser):
+    """Feed summaries are often raw HTML (<p>, <ul>, <img alt=...>). Keep the text,
+    with a line break per block, so excerpts read as prose wherever they surface."""
+
+    _block_tags = {"p", "div", "br", "li", "h1", "h2", "h3", "h4", "blockquote", "pre", "tr"}
+    _skip_tags = {"script", "style"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self._skip = 0
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        if tag in self._skip_tags:
+            self._skip += 1
+        elif tag in self._block_tags:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._skip_tags and self._skip:
+            self._skip -= 1
+        elif tag in self._block_tags:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        if not self._skip:
+            self.parts.append(data)
+
+
+def plain_text(html: str) -> str:
+    """HTML fragment → plain text, one line per block, whitespace collapsed."""
+    if "<" not in html and "&" not in html:
+        return html.strip()
+    parser = _TextParser()
+    parser.feed(html)
+    parser.close()
+    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
+    return "\n".join(line for line in lines if line)
 
 
 def _to_datetime(parsed: struct_time | None) -> datetime | None:
@@ -112,7 +153,7 @@ async def fetch_source(
                 source_name=source.name,
                 title=title,
                 url=link,
-                summary=(entry.get("summary") or "").strip()[:2000],
+                summary=plain_text(entry.get("summary") or "")[:2000],
                 published_at=published,
             )
         )
@@ -158,6 +199,7 @@ async def fetch_all(
             all_items.extend(result)
 
     return all_items, dead
+
 
 async def _fetch_page(
     client: httpx.AsyncClient,
