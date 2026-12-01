@@ -17,7 +17,16 @@ class Source(BaseModel):
     authority: float = Field(ge=0.0, le=1.0, default=0.5)
     # How `url` is read: an RSS/Atom feed, or one of the sites without a feed
     # (see radar/sources/anthropic.py and github.py).
-    kind: Literal["rss", "anthropic_news", "claude_articles", "github_org"] = "rss"
+    kind: Literal[
+        "rss", "anthropic_news", "anthropic_alignment", "claude_articles", "github_org"
+    ] = "rss"
+    # Priority sources: their research and engineering posts are always reported
+    # (see RawItem.featured). `featured: true` marks every post of the source;
+    # `featured_tags` marks only RSS entries carrying one of these categories
+    # (for feeds that mix research with customer stories and policy posts).
+    # Feedless readers decide per post themselves (radar/sources/anthropic.py).
+    featured: bool = False
+    featured_tags: list[str] = Field(default_factory=list)
 
 
 class ScoreWeights(BaseModel):
@@ -42,7 +51,7 @@ class Interests(BaseModel):
     min_score: float = 1.0
     max_report_items: int = 8
     floor_report_items: int = 3
-    p0_count: int = 3
+    p0_count: int = 5
     # How the LLM's three judged dimensions combine into one 0-10 item score (see
     # radar.pipeline.score.item_score). Weights should sum to 1.
     score_weights: ScoreWeights = Field(default_factory=ScoreWeights)
@@ -81,6 +90,11 @@ class RawItem(BaseModel):
     url: str
     summary: str = ""
     published_at: datetime | None = None
+    # A research or engineering post from a priority source (Anthropic, OpenAI).
+    # Decided by the source's own section or category, never by the LLM, and
+    # reported whenever it isn't promo, outside the regular item limit and caps
+    # (see radar.pipeline.score.featured_lane).
+    featured: bool = False
 
 
 class Item(RawItem):

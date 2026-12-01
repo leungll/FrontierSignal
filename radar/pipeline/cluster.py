@@ -40,7 +40,9 @@ def dedupe_semantic(
     """
     from radar.pipeline.embed import content_hash
 
-    ordered = sorted(items, key=_rank_key, reverse=True)
+    # Featured items first: when one merges with another copy of the story (an HN
+    # thread about the post), the publisher's post stays the representative.
+    ordered = sorted(items, key=lambda i: (i.featured, _rank_key(i)), reverse=True)
     survivors: list[Item] = []
     survivor_vecs: list[np.ndarray] = []
 

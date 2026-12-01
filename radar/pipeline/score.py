@@ -69,11 +69,13 @@ def dedupe_in_batch(items: list[Item]) -> list[Item]:
     publisher's post: an HN submission of "anthropic.com/claude-sonnet-5-5" and
     Anthropic's own entry share a URL and (with no keyword hits) a score of 0.
     Keeping the HN copy would leave the launch to compete for HN's small judging
-    budget instead of being judged as a curated post."""
+    budget instead of being judged as a curated post. A featured copy (the
+    publisher's own priority entry) beats both, so it keeps its lane."""
     best: dict[str, Item] = {}
     for item in items:
         prev = best.get(item.canonical_url)
-        if prev is None or (item.score, item.authority) > (prev.score, prev.authority):
+        key = (item.featured, item.score, item.authority)
+        if prev is None or key > (prev.featured, prev.score, prev.authority):
             best[item.canonical_url] = item
     return list(best.values())
 
@@ -212,7 +214,48 @@ def _apply_caps(
     return chosen
 
 
+def in_featured_lane(item: Item, interests: Interests) -> bool:
+    """Whether a featured item (a priority source's research or engineering post,
+    see RawItem.featured) is reported regardless of score, item limit and caps.
+
+    Featured is decided by the source, so the LLM's judgment only screens out
+    what the section label can't: promo (customer stories, partnerships) never
+    rides the lane; research and engineering posts always do; releases, news
+    and opinion only when on-topic (a billing-page launch on a product blog is
+    not a research post). Unjudged items (LLM down) ride it on the source's word.
+    """
+    if not item.featured or item.is_killed:
+        return False
+    if item.llm_score is None:
+        return True
+    if item.llm_type == "promo":
+        return False
+    if item.llm_type in ("release", "news", "opinion"):
+        return (item.llm_relevance or 0) >= interests.min_relevance
+    return True
+
+
 def select_for_report(items: list[Item], interests: Interests) -> list[Item]:
+    """The report: the regular selection plus every featured-lane item.
+
+    Featured items don't take regular slots: they are reported on top of
+    max_report_items and outside the caps, so a busy day at Anthropic or OpenAI
+    never pushes out the rest of the field (or the other way round). The floor
+    counts them, so a quiet day isn't padded when the lane already has items.
+    """
+    lane = sorted(
+        (i for i in items if in_featured_lane(i, interests)), key=_rank_key, reverse=True
+    )
+    lane_ids = {id(i) for i in lane}
+    floor = max(0, interests.floor_report_items - len(lane))
+    regular = _select_regular(
+        [i for i in items if id(i) not in lane_ids],
+        interests.model_copy(update={"floor_report_items": floor}),
+    )
+    return regular + lane
+
+
+def _select_regular(items: list[Item], interests: Interests) -> list[Item]:
     """Rank and cut.
 
     When the LLM has judged items, its combined score is the gate: eligible items

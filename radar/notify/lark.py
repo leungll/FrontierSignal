@@ -248,8 +248,9 @@ def build_alert_card(message: str, language: str = "zh") -> dict:
 def _shrink(card: dict) -> bool:
     """Drop the lowest-priority content. Returns False when nothing is left to cut.
 
-    Degradation order: dead-source notice → trim P1 items → drop P1 panel entirely
-    → trim P0 items. A busy day must never produce a failed push.
+    Degradation order: dead-source notice → cut P1 items to headlines → trim P1
+    items → drop P1 panel entirely → trim P0 items. A busy day must never produce
+    a failed push.
     """
     elements = card["card"]["body"]["elements"]
 
@@ -262,11 +263,20 @@ def _shrink(card: dict) -> bool:
                 del elements[idx - 1]
             return True
 
-    # 2. Trim trailing items from the collapsible P1 panel, then drop it whole.
+    # 2. Cut P1 items down to their headline (title link + source line), last
+    #    item first, so a busy day keeps every link; only then trim trailing
+    #    items, then drop the panel whole.
     for idx, el in enumerate(elements):
         if el.get("tag") == "collapsible_panel":
             inner = el["elements"][0]
             separator = "\n\n---\n\n"
+            entries = inner["content"].split(separator)
+            for n in range(len(entries) - 1, -1, -1):
+                headline = entries[n].split("\n")[:2]
+                if len(entries[n].split("\n")) > 2:
+                    entries[n] = "\n".join(headline)
+                    inner["content"] = separator.join(entries)
+                    return True
             if separator in inner["content"]:
                 inner["content"] = inner["content"].rsplit(separator, 1)[0]
                 return True

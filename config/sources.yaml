@@ -1,7 +1,9 @@
 # Content sources. Add sources here, not in code.
 #
 # kind: how `url` is read (default rss). Sites without a feed have a reader:
-#   anthropic_news   anthropic.com/news page data (news + research posts)
+#   anthropic_news   anthropic.com page data: /news, /research, /engineering and
+#                    the research team pages, merged by URL
+#   anthropic_alignment  alignment.anthropic.com (Alignment Science blog)
 #   claude_articles  claude.com/resources/articles page data
 #   github_org       new public repos of a GitHub org (labs that post on WeChat)
 # Every kind shares the failure tracking: 3 failed runs in a row → listed under
@@ -12,6 +14,13 @@
 #   - >= trusted_authority (0.9) → "fast lane": every post is judged by Claude
 #     regardless of keyword score, so landmark posts aren't buried.
 #
+# featured / featured_tags: priority sources. Their research and engineering
+#   posts skip the score threshold and the item limit and are always reported
+#   (promo excluded; release/news/opinion still need min_relevance). `featured: true`
+#   marks every post; `featured_tags` only RSS entries in those categories.
+#   anthropic_news marks its research-type records itself (research, engineering
+#   and team pages), not its company news.
+#
 # All URLs verified live 2026-08. Feeds marked "mirror" have no official RSS;
 # they use a community RSSHub route and may lag or break — swap if they die.
 
@@ -21,8 +30,19 @@ sources:
     name: Anthropic
     # No official RSS. The RSSHub mirror went stale in 2026-10 (and never saw
     # launches in the featured grid), so the page data is read directly.
+    # Reads /research, /engineering and the team pages too (2026-11: many
+    # research and engineering posts never appear on /news).
     url: https://www.anthropic.com/news
     kind: anthropic_news
+    authority: 1.0
+
+  - id: anthropic_alignment
+    name: Anthropic Alignment Science
+    # Alignment Science blog (evals, red-teaming, auditing); no RSS, and its posts
+    # aren't listed on anthropic.com. red.anthropic.com now redirects to the
+    # Frontier Red Team page, which anthropic_news already reads.
+    url: https://alignment.anthropic.com/
+    kind: anthropic_alignment
     authority: 1.0
 
   - id: claude
@@ -32,11 +52,13 @@ sources:
     url: https://claude.com/resources/articles
     kind: claude_articles
     authority: 0.95
+    featured: true
 
   - id: claudedev
     name: Claude Developers Blog
     url: https://claude.dev/rss.xml
     authority: 0.95
+    featured: true
 
   - id: deepseek
     name: DeepSeek
@@ -47,8 +69,20 @@ sources:
 
   - id: openai
     name: OpenAI
+    # Full archive feed, every category. Only the research/engineering/safety
+    # categories are priority; customer stories (Startup, untagged), Company,
+    # Product and Global Affairs posts compete on score like any item.
     url: https://openai.com/news/rss.xml
     authority: 1.0
+    featured_tags: [Research, Publication, Engineering, Safety, "Safety & Alignment", Security, API, Guides]
+
+  - id: openai_alignment
+    name: OpenAI Alignment
+    # alignment.openai.com: safety research, red-teaming and eval write-ups that
+    # the main OpenAI feed doesn't carry.
+    url: https://alignment.openai.com/rss.xml
+    authority: 1.0
+    featured: true
 
   - id: deepmind
     name: Google DeepMind

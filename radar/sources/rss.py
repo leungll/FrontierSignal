@@ -29,6 +29,7 @@ USER_AGENT = "Frontier-Signal/0.1 (+https://github.com/leungll/FrontierSignal)"
 # Sources without a feed, by `kind`. They share the RSS failure accounting below.
 PAGE_FETCHERS = {
     "anthropic_news": anthropic.fetch_news,
+    "anthropic_alignment": anthropic.fetch_alignment,
     "claude_articles": anthropic.fetch_articles,
     "github_org": github.fetch,
 }
@@ -72,6 +73,16 @@ def plain_text(html: str) -> str:
     parser.close()
     lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
     return "\n".join(line for line in lines if line)
+
+
+def _featured(source: Source, entry: dict) -> bool:
+    """Whether a feed entry is a priority post (see Source.featured_tags)."""
+    if source.featured:
+        return True
+    if not source.featured_tags:
+        return False
+    tags = {(t.get("term") or "").strip().lower() for t in entry.get("tags") or []}
+    return any(t.lower() in tags for t in source.featured_tags)
 
 
 def _to_datetime(parsed: struct_time | None) -> datetime | None:
@@ -155,6 +166,7 @@ async def fetch_source(
                 url=link,
                 summary=plain_text(entry.get("summary") or "")[:2000],
                 published_at=published,
+                featured=_featured(source, entry),
             )
         )
 
@@ -215,6 +227,8 @@ async def _fetch_page(
         items = await fetcher(client, source, since=since, user_agent=USER_AGENT)
     except (httpx.HTTPError, ValueError, KeyError) as exc:  # malformed page data
         raise FetchError(f"{type(exc).__name__}: {exc}") from exc
+    if source.featured:
+        items = [i.model_copy(update={"featured": True}) for i in items]
     db.save_source_success(conn, source.id, None, None)
     log.info("source.ok", source=source.id, count=len(items))
     return items[:cap]

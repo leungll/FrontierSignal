@@ -28,6 +28,9 @@ from radar.summarize import weekly as weekly_summary
 
 app = typer.Typer(add_completion=False, help="Frontier Signal")
 
+# How long a priority post that never reached a sent report keeps being retried.
+FEATURED_RETRY_DAYS = 3
+
 
 def _step(number: int, title: str) -> None:
     typer.secho(f"\n[{number}/4] {title}", fg=typer.colors.BLUE, bold=True)
@@ -381,11 +384,17 @@ def run(
         # Cross-run dedupe: only items we've never stored are eligible.
         seen = db.known_urls(conn, [i.canonical_url for i in scored])
         fresh = [i for i in scored if i.canonical_url not in seen]
+        # Priority posts stored by an earlier run that never reached a sent
+        # report (push failed, dry run) get another chance; read before today's
+        # items are stored so none is counted twice.
+        carried = score.score_all(
+            db.unreported_featured(conn, FEATURED_RETRY_DAYS), interests, sources
+        )
         db.insert_items(conn, fresh)
 
         # LLM filter: the cheap model judges every curated post plus the best
         # keyword-scored firehose items (arXiv, HN) on relevance/impact/depth.
-        alive = [i for i in fresh if not i.is_killed]
+        alive = [i for i in fresh + carried if not i.is_killed]
         llm_filter.apply(
             alive,
             client=llm_client,
@@ -402,13 +411,19 @@ def run(
         if llm_client.available and alive and not judged:
             _stop_llm_down("every relevance-filter batch failed", dry_run=dry_run)
         if judged:  # LLM ran — keep items that could make the report
+            # Featured items ride their lane even if their batch went unjudged.
             relevant = [
                 i
-                for i in judged
-                if score.is_eligible(i, interests) and i.llm_score >= interests.floor_min_score
+                for i in alive
+                if (score.is_eligible(i, interests) and i.llm_score >= interests.floor_min_score)
+                or score.in_featured_lane(i, interests)
             ]
         else:  # LLM skipped/failed — fall back to keyword threshold
-            relevant = [i for i in alive if i.score >= interests.min_score]
+            relevant = [
+                i
+                for i in alive
+                if i.score >= interests.min_score or score.in_featured_lane(i, interests)
+            ]
         cache = db.load_embeddings(conn, [embed.content_hash(i) for i in relevant])
         vectors = embed.embed_items(relevant, cache)
         db.save_embeddings(conn, {h: v.tolist() for h, v in vectors.items()})

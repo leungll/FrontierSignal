@@ -27,6 +27,20 @@ topics:
   - { pattern: "(?i)\\b(rag|retrieval[- ]augmented)\\b",         weight: 0.6 }
   - { pattern: "(?i)\\b(benchmark|throughput|latency|kv[- ]cache)\\b", weight: 0.9 }
   - { pattern: "(?i)\\b(architecture|internals|deep dive|post[- ]mortem)\\b", weight: 0.8 }
+  # Evaluation methodology, sandboxes and RL environments: the reader's core
+  # path (agent eval → runtime → infra; later post-training environments).
+  - { pattern: "(?i)\\b(safety|capability|dangerous[- ]capability|frontier) eval(uation)?s?\\b", weight: 1.2 }
+  - { pattern: "(?i)\\bred[- ]team(ing|s)?\\b",                 weight: 1.0 }
+  - { pattern: "(?i)\\bbenchmark (construction|contamination|saturation|design)\\b|\\b(contaminat|saturat)\\w* benchmark", weight: 1.2 }
+  - { pattern: "(?i)\\b(grader|graders|rubric[- ]based|autograd\\w*)\\b", weight: 1.0 }
+  - { pattern: "(?i)\\b(llm|model)[- ]as[- ]a?[- ]?judge\\b|\\bjudge model\\b", weight: 1.2 }
+  - { pattern: "(?i)\\beval(uation)? (harness|framework|platform|infra\\w*)\\b", weight: 1.2 }
+  - { pattern: "(?i)\\bsandbox(es|ed|ing)?\\b",                 weight: 1.0 }
+  - { pattern: "(?i)\\brollouts?\\b",                           weight: 0.9 }
+  - { pattern: "(?i)\\b(rl|reinforcement learning) (environment|env|gym)s?\\b", weight: 1.2 }
+  - { pattern: "(?i)\\bagent(ic)? memory\\b",                    weight: 1.2 }
+  - { pattern: "(?i)\\bharness(es)?\\b",                        weight: 0.9 }
+  - { pattern: "(?i)\\bdurable execution\\b",                   weight: 1.0 }
 
 # Hard veto — any hit drops the item regardless of topic score.
 kill_list:
@@ -37,7 +51,8 @@ kill_list:
     - "(?i)\\bai (regulation|policy|bill|act|executive order|lawsuit)\\b"
     - "(?i)\\b(hiring|we're hiring|join our team|careers)\\b"
     # AI-safety/alignment philosophy & society think-pieces are not engineering.
-    # (A concrete eval methodology still gets in — it won't match these phrasings.)
+    # Deliberately narrow: "safety evaluations", "alignment auditing" or "red
+    # teaming" match none of these, so eval methodology is never vetoed here.
     - "(?i)\\bai (ethics|alignment debate|existential|doom|sentience|consciousness)\\b"
     - "(?i)\\b(future|end) of (work|academia|science|humanity)\\b"
   domains:
@@ -67,7 +82,8 @@ milestone_impact: 9
 
 # Keyword-only threshold, used when the LLM is unavailable.
 min_score: 1.0
-# Max items in a daily report.
+# Max items in a daily report. Featured posts from priority sources (Anthropic,
+# OpenAI research and engineering; see sources.yaml) come on top of this.
 max_report_items: 8
 # Even on a quiet day, report at least this many — taking the best eligible items
 # down to floor_min_score, never below it (a short report beats padding).
@@ -75,7 +91,7 @@ floor_report_items: 3
 floor_min_score: 5.0
 # How many of the selected items are marked P0 (the must-reads at the top). The
 # rest become P1 (rendered in a collapsible section). Fewer = more selective P0.
-p0_count: 3
+p0_count: 5
 
 # Balance caps: at most this many items of one kind per report, so no single
 # kind of content crowds out the rest. Relaxed only to reach the floor.

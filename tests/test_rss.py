@@ -79,3 +79,21 @@ def test_plain_text_leaves_plain_summaries_alone():
     assert rss.plain_text("  76 points · 86 comments on Hacker News. ") == (
         "76 points · 86 comments on Hacker News."
     )
+
+
+def test_featured_tags_mark_only_matching_categories():
+    from radar.models import Source
+    from radar.sources.rss import _featured
+
+    src = Source(
+        id="openai",
+        name="OpenAI",
+        url="https://openai.com/news/rss.xml",
+        featured_tags=["Research", "Safety & Alignment"],
+    )
+    assert _featured(src, {"tags": [{"term": "Research"}]})
+    assert _featured(src, {"tags": [{"term": "safety & alignment"}]})
+    assert not _featured(src, {"tags": [{"term": "Startup"}]})
+    assert not _featured(src, {})  # untagged customer stories
+    everything = Source(id="x", name="X", url="https://x.example/rss", featured=True)
+    assert _featured(everything, {})
