@@ -83,8 +83,8 @@ uv run radar init
 - **Step 3：** 选择中文或英文报告
 - **Step 4：** 设置日报和周报的发送时间
 
-完成后，配置会保存到 `.env`。向导会自动读取本机时区并更新 GitHub Actions 的运行
-时间。输入 API key 或 webhook 时，终端不会显示内容；保存成功后会给出明确提示。
+完成后，配置会保存到 `.env`。向导会自动读取本机时区，并把发送时间写入 GitHub Actions
+workflow。输入 API key 或 webhook 时，终端不会显示内容；保存成功后会给出明确提示。
 
 ### 3. 测试配置
 
@@ -281,6 +281,10 @@ Variables 需要同时填写名称和值；Secrets 使用上面显示的名称�
 
 成功后，日报会每天自动发送，周报会汇总最近 7 天的内容。需要修改任一发送时间时，运行
 `uv run radar schedule`，再推送它生成的 workflow 修改即可。
+
+GitHub 的定时任务经常晚几个小时才启动，所以两个 workflow 每小时都会触发一次。一个很小的
+gate job（[`scripts/due.py`](./scripts/due.py)）只让设定时间之后的第一次运行发送报告，其余
+几秒内跳过；运行失败时下一个小时会重试，每天最多三次。
 
 使用 Ollama 时，GitHub Actions 无法访问本机 `localhost`，请提供可公网访问的地址或使用 self-hosted runner。
 

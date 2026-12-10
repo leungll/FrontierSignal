@@ -93,8 +93,8 @@ The setup wizard has four steps:
 - **Step 3:** Choose English or Chinese reports
 - **Step 4:** Set the daily and weekly delivery schedules
 
-The result is saved to `.env`. The wizard detects the local timezone and updates
-the GitHub Actions schedule. API keys and webhooks are hidden while you enter
+The result is saved to `.env`. The wizard detects the local timezone and writes
+the delivery times into the GitHub Actions workflows. API keys and webhooks are hidden while you enter
 them, and the wizard confirms when each value has been saved.
 
 ### 3. Test the configuration
@@ -306,6 +306,11 @@ Variables above. Names must match exactly; do not wrap values in quotes.
 Once the test succeeds, the daily report runs automatically and the weekly report
 summarizes the previous seven days. To change either schedule later, run
 `uv run radar schedule` and push the workflow changes it generates.
+
+GitHub often starts scheduled runs hours late, so both workflows fire every hour.
+A small gate job ([`scripts/due.py`](./scripts/due.py)) lets the first run at or
+after your chosen time send the report and skips the rest in a few seconds; a
+failed run is retried the next hour, up to three times a day.
 
 GitHub Actions cannot reach Ollama at `localhost`. Use a publicly reachable
 endpoint or a self-hosted runner.

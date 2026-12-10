@@ -2,42 +2,62 @@ from typer.testing import CliRunner
 
 import radar.cli
 from radar.cli import (
-    _cron_for,
     _layout_sample,
     _secret_prompt,
-    _weekly_cron_for,
+    _valid_timezone,
+    _write_gate,
     app,
 )
 from radar.config import REPO_ROOT, settings
 
 
-def test_cron_beijing_morning():
-    # 07:00 at UTC+8 -> 23:00 UTC the day before
-    assert _cron_for(7, 8) == "0 23 * * *"
+def test_write_gate_sets_values_in_workflow_copy(tmp_path, monkeypatch):
+    wf_dir = tmp_path / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    original = (REPO_ROOT / ".github" / "workflows" / "weekly.yml").read_text()
+    (wf_dir / "weekly.yml").write_text(original)
+    monkeypatch.setattr(radar.cli, "REPO_ROOT", tmp_path)
+
+    assert _write_gate(
+        "weekly.yml", {"RADAR_HOUR": "7", "RADAR_TZ": "Asia/Shanghai", "RADAR_WEEKDAY": "1"}
+    )
+    text = (wf_dir / "weekly.yml").read_text()
+    assert 'RADAR_HOUR: "7"' in text
+    assert 'RADAR_TZ: "Asia/Shanghai"' in text
+    assert 'RADAR_WEEKDAY: "1"' in text
+    assert text.count("- cron:") == original.count("- cron:")
 
 
-def test_cron_us_east():
-    assert _cron_for(9, -5) == "0 14 * * *"
+def test_write_gate_leaves_file_alone_when_a_key_is_missing(tmp_path, monkeypatch):
+    wf_dir = tmp_path / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    original = (REPO_ROOT / ".github" / "workflows" / "daily.yml").read_text()
+    (wf_dir / "daily.yml").write_text(original)
+    monkeypatch.setattr(radar.cli, "REPO_ROOT", tmp_path)
+
+    assert not _write_gate("daily.yml", {"RADAR_HOUR": "6", "RADAR_WEEKDAY": "3"})
+    assert (wf_dir / "daily.yml").read_text() == original
 
 
-def test_cron_wraps_midnight():
-    assert _cron_for(8, 8) == "0 0 * * *"
-    assert _cron_for(0, 0) == "0 0 * * *"
+def test_valid_timezone():
+    assert _valid_timezone("America/Los_Angeles")
+    assert _valid_timezone("UTC")
+    assert not _valid_timezone("PST")
+    assert not _valid_timezone("Mars/Olympus")
+    assert not _valid_timezone("")
 
 
-def test_cron_half_hour_timezone():
-    assert _cron_for(7, 5.5) == "30 1 * * *"
+def test_workflows_fire_every_hour_behind_the_gate():
+    import re
 
-
-def test_weekly_cron_accounts_for_utc_day_shift():
-    # Monday 07:00 at UTC+8 -> Sunday 23:00 UTC
-    assert _weekly_cron_for(0, 7, 8) == "0 23 * * 0"
-    # Sunday 20:00 at UTC-5 -> Monday 01:00 UTC
-    assert _weekly_cron_for(6, 20, -5) == "0 1 * * 1"
-
-
-def test_weekly_cron_supports_half_hour_timezone():
-    assert _weekly_cron_for(0, 8, 5.5) == "30 2 * * 1"
+    for name in ("daily.yml", "weekly.yml"):
+        text = (REPO_ROOT / ".github" / "workflows" / name).read_text()
+        hours = sorted(int(h) for h in re.findall(r'- cron: "17 (\d+) \* \* \*"', text))
+        assert hours == list(range(24)), name
+        assert "needs.gate.outputs.due == 'true'" in text
+        step = re.search(r'RADAR_STEP: "([^"]+)"', text).group(1)
+        assert f"- name: {step}\n" in text, f"{name}: gate watches a step that does not exist"
+        assert _valid_timezone(re.search(r'RADAR_TZ: "([^"]+)"', text).group(1))
 
 
 def test_workflows_expose_every_provider_and_notifier_setting():

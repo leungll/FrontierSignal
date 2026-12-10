@@ -68,41 +68,46 @@ def _setup_logging(verbose: bool) -> None:
     )
 
 
-def _local_utc_offset() -> float:
-    """Current UTC offset reported by the computer, including current DST."""
-    offset = datetime.now().astimezone().utcoffset()
-    return offset.total_seconds() / 3600 if offset else 0.0
+def _local_timezone() -> str:
+    """IANA name of this computer's timezone (e.g. America/Los_Angeles), or "" if unknown."""
+    import os
+
+    for candidate in (os.environ.get("TZ", ""), str(Path("/etc/localtime").resolve())):
+        if "zoneinfo/" in candidate:
+            candidate = candidate.split("zoneinfo/", 1)[1]
+        candidate = candidate.lstrip(":")
+        if _valid_timezone(candidate):
+            return candidate
+    return ""
 
 
-def _cron_for(hour_local: int, tz_offset: float) -> str:
-    """Daily UTC cron for a local hour and UTC offset."""
-    utc_minutes = round((hour_local - tz_offset) * 60) % (24 * 60)
-    utc_hour, utc_minute = divmod(utc_minutes, 60)
-    return f"{utc_minute} {utc_hour} * * *"
+def _valid_timezone(name: str) -> bool:
+    from zoneinfo import ZoneInfo
+
+    if "/" not in name and name != "UTC":
+        return False
+    try:
+        ZoneInfo(name)
+    except (KeyError, ValueError):
+        return False
+    return True
 
 
-def _weekly_cron_for(weekday: int, hour_local: int, tz_offset: float) -> str:
-    """Return a UTC cron for a local weekday (Monday=0) and hour."""
-    utc_minutes = round((hour_local - tz_offset) * 60)
-    day_delta, minute_of_day = divmod(utc_minutes, 24 * 60)
-    utc_weekday = (weekday + day_delta) % 7
-    cron_weekday = (utc_weekday + 1) % 7  # cron: Sunday=0, Monday=1
-    utc_hour, utc_minute = divmod(minute_of_day, 60)
-    return f"{utc_minute} {utc_hour} * * {cron_weekday}"
-
-
-def _write_cron(workflow: str, cron: str) -> bool:
-    """Rewrite a workflow schedule so the user never hand-edits YAML."""
+def _write_gate(workflow: str, values: dict[str, str]) -> bool:
+    """Set the gate job's RADAR_* values in a workflow so the user never hand-edits
+    YAML. The workflows fire hourly; the gate decides which event sends the report."""
     import re
 
     wf = REPO_ROOT / ".github" / "workflows" / workflow
     if not wf.exists():
         return False
     text = wf.read_text(encoding="utf-8")
-    new_text, n = re.subn(r'(-\s*cron:\s*")[^"]*(")', rf"\g<1>{cron}\g<2>", text, count=1)
-    if n:
-        wf.write_text(new_text, encoding="utf-8")
-    return bool(n)
+    for key, value in values.items():
+        text, n = re.subn(rf'({key}:\s*")[^"]*(")', rf"\g<1>{value}\g<2>", text, count=1)
+        if not n:
+            return False
+    wf.write_text(text, encoding="utf-8")
+    return True
 
 
 def _configure_schedules() -> None:
@@ -153,38 +158,45 @@ def _configure_schedules() -> None:
         fg=typer.colors.GREEN,
     )
 
-    detected_offset = _local_utc_offset()
-    _hint(f"  Detected this computer's UTC offset: UTC{detected_offset:+g}")
-    if typer.confirm("Use this timezone?", default=True):
-        tz = detected_offset
-    else:
-        tz = typer.prompt("Enter the UTC offset", type=float)
+    detected = _local_timezone()
+    tz = ""
+    if detected:
+        _hint(f"  Detected this computer's timezone: {detected}")
+        if typer.confirm("Use this timezone?", default=True):
+            tz = detected
+    while not tz:
+        tz = typer.prompt("Enter the timezone (IANA name, e.g. Asia/Shanghai)").strip()
+        if not _valid_timezone(tz):
+            typer.secho("Unknown timezone. Example: America/New_York.", fg=typer.colors.YELLOW)
+            tz = ""
 
-    daily_cron = _cron_for(daily_hour, tz)
-    if _write_cron("daily.yml", daily_cron):
+    daily_path = ".github/workflows/daily.yml"
+    if _write_gate("daily.yml", {"RADAR_HOUR": str(daily_hour), "RADAR_TZ": tz}):
         typer.secho(
-            f"✓ Set daily schedule to {daily_hour:02d}:00 at UTC{tz:+g} "
-            f'(cron "{daily_cron}") in .github/workflows/daily.yml',
+            f"✓ Set daily report to {daily_hour:02d}:00 {tz} in {daily_path}",
             fg=typer.colors.GREEN,
         )
     else:
-        typer.secho(
-            f'! Could not update .github/workflows/daily.yml (cron "{daily_cron}").',
-            fg=typer.colors.YELLOW,
-        )
+        typer.secho(f"! Could not update {daily_path}.", fg=typer.colors.YELLOW)
 
-    weekly_cron = _weekly_cron_for(weekly_day - 1, weekly_hour, tz)
-    if _write_cron("weekly.yml", weekly_cron):
+    weekly_path = ".github/workflows/weekly.yml"
+    weekly_values = {
+        "RADAR_HOUR": str(weekly_hour),
+        "RADAR_TZ": tz,
+        "RADAR_WEEKDAY": str(weekly_day),
+    }
+    if _write_gate("weekly.yml", weekly_values):
         typer.secho(
-            f"✓ Set weekly schedule to {weekdays[weekly_day - 1]} {weekly_hour:02d}:00 at "
-            f'UTC{tz:+g} (cron "{weekly_cron}") in .github/workflows/weekly.yml',
+            f"✓ Set weekly report to {weekdays[weekly_day - 1]} {weekly_hour:02d}:00 {tz} "
+            f"in {weekly_path}",
             fg=typer.colors.GREEN,
         )
     else:
-        typer.secho(
-            f'! Could not update .github/workflows/weekly.yml (cron "{weekly_cron}").',
-            fg=typer.colors.YELLOW,
-        )
+        typer.secho(f"! Could not update {weekly_path}.", fg=typer.colors.YELLOW)
+    _hint(
+        "  GitHub starts scheduled runs late, so the workflows fire every hour and send "
+        "the report from the first run at or after this time."
+    )
 
 
 @app.command()
