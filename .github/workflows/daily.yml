@@ -2,19 +2,69 @@ name: Frontier Signal Daily
 
 on:
   schedule:
-    # Configured by `radar init` or `radar schedule`; GitHub cron uses UTC.
+    # GitHub delivers schedule events hours late (4 to 14 hours in late 2026), so a
+    # single slot sent the daily report in the afternoon or evening. Every hour fires
+    # instead, one line per hour (CareerSignal saw a single multi-hour line go
+    # silent for a day), and the gate job below lets the first event at or after
+    # RADAR_HOUR through. The other slots skip in a few seconds.
+    - cron: "17 0 * * *"
+    - cron: "17 1 * * *"
+    - cron: "17 2 * * *"
+    - cron: "17 3 * * *"
+    - cron: "17 4 * * *"
+    - cron: "17 5 * * *"
+    - cron: "17 6 * * *"
+    - cron: "17 7 * * *"
+    - cron: "17 8 * * *"
+    - cron: "17 9 * * *"
+    - cron: "17 10 * * *"
+    - cron: "17 11 * * *"
+    - cron: "17 12 * * *"
+    - cron: "17 13 * * *"
+    - cron: "17 14 * * *"
+    - cron: "17 15 * * *"
     - cron: "17 16 * * *"
+    - cron: "17 17 * * *"
+    - cron: "17 18 * * *"
+    - cron: "17 19 * * *"
+    - cron: "17 20 * * *"
+    - cron: "17 21 * * *"
+    - cron: "17 22 * * *"
+    - cron: "17 23 * * *"
   workflow_dispatch: {}  # manual "Run workflow" button
 
 permissions:
   contents: read
+  actions: read  # the gate reads today's earlier runs
 
 concurrency:
   group: daily-radar
   cancel-in-progress: false
 
 jobs:
+  # Sends at most one report a day: due at/after RADAR_HOUR local, while
+  # no earlier run today got "Run radar" to succeed, for at most 3 failed tries.
+  # Manual runs skip the check. `radar schedule` rewrites the values below.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - id: due
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RADAR_HOUR: "8"
+          RADAR_TZ: "America/Los_Angeles"
+          RADAR_STEP: "Run radar"
+        run: python3 scripts/due.py
+
   run:
+    needs: gate
+    if: needs.gate.outputs.due == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

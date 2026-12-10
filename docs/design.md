@@ -121,16 +121,20 @@ possible, and it's what makes the whole thing testable without hitting the netwo
 # .github/workflows/daily.yml
 on:
   schedule:
-    - cron: '0 23 * * *'      # 23:00 UTC = 07:00 next-day CST
+    - cron: "17 0 * * *"      # one line per hour, 0-23 UTC
+    # ...
+    - cron: "17 23 * * *"
   workflow_dispatch:           # manual trigger — you will use this constantly
 ```
 
 Three things to know about Actions cron:
 
-1. **Jitter is real.** Scheduled runs can be delayed 5–15 minutes under load, and
-   occasionally skipped entirely during GitHub incidents. For a morning reading
-   digest this is fine. Schedule for 23:00 UTC so a 15-min delay still lands before
-   you wake up.
+1. **Delays are long.** In late 2026 scheduled runs started 4–14 hours late, so a
+   single 08:00 slot delivered the morning digest in the afternoon or evening. Both
+   workflows now fire every hour (one line per hour: a single multi-hour line was
+   seen to go silent for a day), and a `gate` job running `scripts/due.py` lets the
+   first event at or after `RADAR_HOUR` in `RADAR_TZ` through. It skips once that
+   day's report step has succeeded, and after three failed tries.
 2. **Cron on the default branch only.** Schedule triggers read the workflow file
    from the default branch, regardless of what other branches contain.
 3. **60-day inactivity disable.** If the repo has no commits for 60 days, scheduled

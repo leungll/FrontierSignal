@@ -80,11 +80,27 @@ PROMPT_LANG: dict[str, str] = {
         "Mixed Chinese-English is expected. Write natural, concise engineering "
         "Chinese, not a literal translation. Put ONE space between Chinese "
         "characters and adjacent English/numbers. Use full-width Chinese "
-        "punctuation (，。、；：). Do NOT stack terms with「+」. No emoji."
+        "punctuation (，。、；：). Do NOT stack terms with「+」. No emoji.\n"
+        "TERMS BOTH WAYS, on first use in each field: "
+        "(1) An English term the reader may not know — a concept the paper coins "
+        "or a niche research term, i.e. anything not in the everyday list above — "
+        "keeps its English name followed by a Chinese gloss in full-width "
+        "parentheses saying what it means, e.g. catastrophic forgetting（灾难性遗忘："
+        "学完新任务后旧任务能力明显下降）. Never leave such a term unexplained. "
+        "(2) A research term you write in Chinese gets its standard English term in "
+        "parentheses, e.g. 留出集（held-out set）、拟合（fit）、消融实验（ablation "
+        "study）、泛化（generalization）、置信区间（confidence interval）.\n"
+        "NO LaTeX or math markup: never write $...$, \\text{}, _{}, ^{}, \\frac. "
+        "Write symbols as plain text and put a variable with a subscript in "
+        "backticks: `P_sat`, α, ≤, x², O(n log n)."
     ),
     "en": (
         "WRITE IN ENGLISH. Concise, technical, no marketing tone, no hype, "
-        "no emoji. Write for a senior engineer who values signal over length."
+        "no emoji. Write for a senior engineer who values signal over length. "
+        "When a paper coins a term or uses a niche one, add a short plain-English "
+        "gloss on first use. NO LaTeX or math markup: never write $...$, \\text{}, "
+        "_{}, ^{}, \\frac. Write symbols as plain text and put a variable with a "
+        "subscript in backticks: `P_sat`, α, ≤, x²."
     ),
 }
 

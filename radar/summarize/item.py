@@ -20,6 +20,7 @@ from radar.llm import LLMClient
 from radar.models import Item
 from radar.sources.fulltext import MIN_BODY_CHARS
 from radar.sources.hackernews import is_metrics_placeholder
+from radar.summarize.plain import plain_math
 
 log = structlog.get_logger()
 
@@ -106,7 +107,8 @@ def _parse(text: str, n: int) -> dict[int, tuple[str, str]]:
     for row in json.loads(text):
         i = int(row["i"])
         if 0 <= i < n:
-            out[i] = (_as_text(row.get("summary", ""))[:1_500], _as_text(row.get("why", ""))[:700])
+            summary = plain_math(_as_text(row.get("summary", "")))
+            out[i] = (summary[:1_500], plain_math(_as_text(row.get("why", "")))[:700])
     return out
 
 

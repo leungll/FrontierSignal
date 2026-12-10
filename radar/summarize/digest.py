@@ -18,6 +18,7 @@ import structlog
 from radar.i18n import prompt_lang
 from radar.llm import LLMClient
 from radar.models import Item
+from radar.summarize.plain import plain_math
 
 log = structlog.get_logger()
 
@@ -56,7 +57,7 @@ def _parse(text: str) -> tuple[str, str]:
     if text.startswith("```"):
         text = text.split("```")[1].removeprefix("json").strip()
     obj = json.loads(text)
-    return str(obj.get("trend", "")), str(obj.get("reading", ""))
+    return plain_math(str(obj.get("trend", ""))), plain_math(str(obj.get("reading", "")))
 
 
 def build(
