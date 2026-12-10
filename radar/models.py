@@ -51,7 +51,7 @@ class Interests(BaseModel):
     min_score: float = 1.0
     max_report_items: int = 8
     floor_report_items: int = 3
-    p0_count: int = 5
+    p0_count: int = 3
     # How the LLM's three judged dimensions combine into one 0-10 item score (see
     # radar.pipeline.score.item_score). Weights should sum to 1.
     score_weights: ScoreWeights = Field(default_factory=ScoreWeights)

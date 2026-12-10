@@ -91,7 +91,7 @@ floor_report_items: 3
 floor_min_score: 5.0
 # How many of the selected items are marked P0 (the must-reads at the top). The
 # rest become P1 (rendered in a collapsible section). Fewer = more selective P0.
-p0_count: 5
+p0_count: 3
 
 # Balance caps: at most this many items of one kind per report, so no single
 # kind of content crowds out the rest. Relaxed only to reach the floor.
