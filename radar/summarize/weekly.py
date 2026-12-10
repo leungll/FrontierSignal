@@ -18,6 +18,7 @@ import structlog
 
 from radar.i18n import prompt_lang
 from radar.llm import LLMClient
+from radar.summarize.plain import plain_math
 
 log = structlog.get_logger()
 
@@ -108,7 +109,7 @@ def build(
             text = text.split("```")[1].removeprefix("json").strip()
         out = json.loads(text)
         log.info("weekly.done", sections=len(out), model=model)
-        return {k: _link_known_titles(str(v), rows) for k, v in out.items()}
+        return {k: _link_known_titles(plain_math(str(v)), rows) for k, v in out.items()}
     except Exception as exc:  # fail open
         log.warning("weekly.failed", error=str(exc))
         return None
