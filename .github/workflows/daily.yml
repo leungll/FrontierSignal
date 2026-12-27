@@ -36,6 +36,7 @@ on:
 permissions:
   contents: read
   actions: read  # the gate reads today's earlier runs
+  id-token: write  # optional keyless Claude sign-in (README)
 
 concurrency:
   group: daily-radar
@@ -102,6 +103,10 @@ jobs:
           FILTER_MODEL: ${{ vars.FILTER_MODEL }}
           SUMMARY_MODEL: ${{ vars.SUMMARY_MODEL }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           NOTIFIER: ${{ vars.NOTIFIER }}

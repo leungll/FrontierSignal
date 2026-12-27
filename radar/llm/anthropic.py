@@ -8,19 +8,24 @@ log = structlog.get_logger()
 
 
 class AnthropicClient:
-    def __init__(self, api_key: str) -> None:
+    def __init__(self, api_key: str = "", credentials=None) -> None:
+        """`credentials` is an SDK access token provider; it is used instead of a key."""
         self._api_key = api_key
-        self._client = None  # lazy: don't construct the SDK client without a key
+        self._credentials = credentials
+        self._client = None  # lazy: don't construct the SDK client without credentials
 
     @property
     def available(self) -> bool:
-        return bool(self._api_key)
+        return bool(self._api_key or self._credentials)
 
     def _sdk(self):
         if self._client is None:
             from anthropic import Anthropic
 
-            self._client = Anthropic(api_key=self._api_key)
+            if self._credentials:
+                self._client = Anthropic(credentials=self._credentials)
+            else:
+                self._client = Anthropic(api_key=self._api_key)
         return self._client
 
     def complete(self, *, system: str, user: str, model: str, max_tokens: int) -> str:

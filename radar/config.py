@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     # OpenAI-compatible endpoint via openai_base_url).
     llm_provider: str = ""
     anthropic_api_key: str = ""
+    # Claude without a key, on GitHub Actions only: Workload Identity Federation
+    # (radar/llm/github_oidc.py). Used instead of the key when the rule and
+    # organization are set.
+    anthropic_federation_rule_id: str = ""
+    anthropic_organization_id: str = ""
+    anthropic_service_account_id: str = ""
+    anthropic_workspace_id: str = ""
     openai_api_key: str = ""
     openai_base_url: str = ""  # e.g. http://localhost:11434/v1 for Ollama
 

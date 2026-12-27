@@ -290,7 +290,7 @@ above and the secret value you entered during `radar init`.
 
 | Use case | Name | Value |
 |---|---|---|
-| Claude | `ANTHROPIC_API_KEY` | Anthropic API key |
+| Claude | `ANTHROPIC_API_KEY` | Anthropic API key; not needed with keyless sign-in (below) |
 | OpenAI / compatible | `OPENAI_API_KEY` | API key from the provider |
 | Lark / Feishu | `LARK_WEBHOOK_URL` | Custom bot webhook URL |
 | Lark signature verification (optional) | `LARK_WEBHOOK_SECRET` | Custom bot signing secret |
@@ -302,6 +302,14 @@ above and the secret value you entered during `radar init`.
 For example, OpenAI + Lark requires `OPENAI_API_KEY`, `LARK_WEBHOOK_URL` (plus
 `LARK_WEBHOOK_SECRET` if signature verification is enabled), and the first five
 Variables above. Names must match exactly; do not wrap values in quotes.
+
+**Claude without an API key (optional).** API keys expire; GitHub Actions can sign in
+with its own identity instead. In the Claude Console, open Workload identity, connect a
+GitHub Actions workload, limit the rule to your repository and default branch, fill in
+the numeric IDs it asks for, and allow any event (the reports run on `schedule`). Then
+add the IDs it gives you as Variables: `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`,
+`ANTHROPIC_SERVICE_ACCOUNT_ID`, and `ANTHROPIC_WORKSPACE_ID`. They are not secrets. When
+they are set, `ANTHROPIC_API_KEY` is not used and can be deleted.
 
 Once the test succeeds, the daily report runs automatically and the weekly report
 summarizes the previous seven days. To change either schedule later, run

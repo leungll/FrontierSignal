@@ -267,7 +267,7 @@ Variables 需要同时填写名称和值；Secrets 使用上面显示的名称�
 
 | 使用场景 | Name | Value |
 |---|---|---|
-| Claude | `ANTHROPIC_API_KEY` | Anthropic API Key |
+| Claude | `ANTHROPIC_API_KEY` | Anthropic API Key；用下面的免 Key 登录时不需要 |
 | OpenAI / compatible | `OPENAI_API_KEY` | 服务商提供的 API Key |
 | 飞书 / Lark | `LARK_WEBHOOK_URL` | 自定义机器人 Webhook 地址 |
 | 飞书签名校验（可选） | `LARK_WEBHOOK_SECRET` | 自定义机器人的签名密钥 |
@@ -278,6 +278,12 @@ Variables 需要同时填写名称和值；Secrets 使用上面显示的名称�
 
 例如选择 OpenAI + 飞书，只需添加 `OPENAI_API_KEY`、`LARK_WEBHOOK_URL`（启用签名校验时再添加
 `LARK_WEBHOOK_SECRET`），以及 Variables 表中的前五项。名称必须完全一致，值不要加引号。
+
+**不用 API Key 登录 Claude（可选）。** API Key 会过期，GitHub Actions 也可以用自己的身份登录。
+在 Claude Console 打开 Workload identity，连接一个 GitHub Actions workload，把规则限定到你的仓库和
+默认分支，按页面提示填写数字 ID，事件选 Any event（报告由 `schedule` 触发）。然后把得到的 ID 添加为 Variables：
+`ANTHROPIC_FEDERATION_RULE_ID`、`ANTHROPIC_ORGANIZATION_ID`、`ANTHROPIC_SERVICE_ACCOUNT_ID`、
+`ANTHROPIC_WORKSPACE_ID`。它们不是密钥。设置后不再使用 `ANTHROPIC_API_KEY`，可以删除它。
 
 成功后，日报会每天自动发送，周报会汇总最近 7 天的内容。需要修改任一发送时间时，运行
 `uv run radar schedule`，再推送它生成的 workflow 修改即可。
