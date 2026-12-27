@@ -238,8 +238,8 @@ def init() -> None:
         )
         key = _secret_prompt("Anthropic API key", optional=True)
         lines.append(f"ANTHROPIC_API_KEY={key}")
-        filter_default = "claude-sonnet-5-5"
-        summary_default = "claude-opus-5-5"
+        filter_default = "claude-sonnet-5-6"
+        summary_default = "claude-opus-5-6"
     else:
         typer.secho(
             "Create or copy a key: https://platform.openai.com/api-keys",

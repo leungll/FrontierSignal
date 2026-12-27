@@ -261,8 +261,8 @@ For example, Anthropic + Lark + English produces:
 ```text
 GitHub Actions repository variables
   LLM_PROVIDER=anthropic
-  FILTER_MODEL=claude-sonnet-5-5
-  SUMMARY_MODEL=claude-opus-5-5
+  FILTER_MODEL=claude-sonnet-5-6
+  SUMMARY_MODEL=claude-opus-5-6
   NOTIFIER=lark
   LANGUAGE=en
 
@@ -280,8 +280,8 @@ above and the secret value you entered during `radar init`.
 | Name | Example value |
 |---|---|
 | `LLM_PROVIDER` | `anthropic` or `openai` |
-| `FILTER_MODEL` | `claude-sonnet-5-5` or `gpt-4o-mini` |
-| `SUMMARY_MODEL` | `claude-opus-5-5` or `gpt-4o` |
+| `FILTER_MODEL` | `claude-sonnet-5-6` or `gpt-4o-mini` |
+| `SUMMARY_MODEL` | `claude-opus-5-6` or `gpt-4o` |
 | `NOTIFIER` | `lark`, `slack`, `discord`, `telegram`, or `console` |
 | `LANGUAGE` | `zh` for Chinese or `en` for English |
 | `OPENAI_BASE_URL` | Only for OpenAI-compatible services; omit for OpenAI itself |

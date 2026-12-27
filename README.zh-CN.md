@@ -238,8 +238,8 @@ P0 / P1、逐条总结、今日趋势和阅读建议。
 ```text
 GitHub Actions repository variables
   LLM_PROVIDER=anthropic
-  FILTER_MODEL=claude-haiku-4-5-20251001
-  SUMMARY_MODEL=claude-opus-4-8
+  FILTER_MODEL=claude-sonnet-5-6
+  SUMMARY_MODEL=claude-opus-5-6
   NOTIFIER=lark
   LANGUAGE=en
 
@@ -257,8 +257,8 @@ Variables 需要同时填写名称和值；Secrets 使用上面显示的名称�
 | Name | Value 示例 |
 |---|---|
 | `LLM_PROVIDER` | `anthropic` 或 `openai` |
-| `FILTER_MODEL` | `claude-haiku-4-5-20251001` 或 `gpt-4o-mini` |
-| `SUMMARY_MODEL` | `claude-opus-4-8` 或 `gpt-4o` |
+| `FILTER_MODEL` | `claude-sonnet-5-6` 或 `gpt-4o-mini` |
+| `SUMMARY_MODEL` | `claude-opus-5-6` 或 `gpt-4o` |
 | `NOTIFIER` | `lark`、`slack`、`discord`、`telegram` 或 `console` |
 | `LANGUAGE` | 中文填 `zh`，英文填 `en` |
 | `OPENAI_BASE_URL` | 仅 OpenAI-compatible 服务需要；官方 OpenAI 无需添加 |
